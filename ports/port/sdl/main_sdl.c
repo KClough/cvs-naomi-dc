@@ -268,9 +268,24 @@ static uint32_t print_text[RD_WIDTH * RD_HEIGHT];  /* the frame's debug text, sh
 static int print_on;
 #endif
 
+#ifdef CVSPRO_SDL3
+static int two_live;    /* the second thread has the renderer (gl_two_frame) */
+#endif
+
+/* before this thread draws, reads or changes the renderer */
+static void two_stop(void) {
+#ifdef CVSPRO_SDL3
+    if (two_live) {
+        gl_two_stop();
+        two_live = 0;
+    }
+#endif
+}
+
 static void read_frame(void) {
 #ifdef CVSPRO_SDL3
     int i;
+    two_stop();
     if (gpu && !frame_read) {
         frame_read = rd_gpu_read(frame);
     }
@@ -800,8 +815,38 @@ static SDL_Texture* gpu_frame(void) {
 /* the frame's debug text (nlPrintf: the test program's screens) over the GPU's picture, as rd_soft's frame has it */
 static SDL_Texture* print_tex;
 
+/* with the second thread drawing: the text is made by the game's thread while the second one waits, and goes to its
+   texture with the second one's context */
+static int print_due;
+
+static void print_make(void) {
+    int on = nl_print_chars() > 0;
+    if (on) {
+        memset(print_text, 0, sizeof print_text);
+    }
+    nl_print_draw(print_text, RD_WIDTH);
+    print_on = print_due = on;
+}
+
+static void print_send(void) {
+    if (!print_due) {
+        return;
+    }
+    print_due = 0;
+    if (print_tex == NULL) {
+        print_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, RD_WIDTH, RD_HEIGHT);
+        if (print_tex == NULL) {
+            return;
+        }
+        SDL_SetTextureBlendMode(print_tex, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(print_tex, SDL_SCALEMODE_NEAREST);
+    }
+    SDL_UpdateTexture(print_tex, NULL, print_text, RD_WIDTH * 4);
+}
+
 static void print_update(void) {
     uint32_t* text = print_text;
+    print_due = 0;
     print_on = nl_print_chars() > 0;
     if (!print_on) {
         nl_print_draw(text, RD_WIDTH);
@@ -1032,6 +1077,7 @@ static void show_over(SDL_Texture* t, SDL_Texture* over) {
 #endif
     SDL_RenderClear(renderer);
 #ifdef CVSPRO_SDL3
+    print_send();
     SDL_GetRenderLogicalPresentationRect(renderer, &r);
     draw_borders(&r);
     SDL_RenderTexture(renderer, t, NULL, NULL);
@@ -1128,6 +1174,32 @@ static void frames_report(void) {
     }
 }
 
+#ifdef CVSPRO_SDL3
+/* the OpenGL frame drawn and shown by a second thread while the game makes the next one: up to a frame later on the
+   screen, but the game's time and the GL's no longer add up. cvspro.cfg's threads = no, or CVSPRO_GLTHREAD=0, draws as before */
+static int two_frame(void) {
+    static int want = -1;
+    static int fw, fh;
+    static SDL_ScaleMode mode;
+    if (want < 0) {
+        const char *e = getenv("CVSPRO_GLTHREAD"), *c = config_get("threads");
+        want = e != NULL ? atoi(e) != 0 : c == NULL || strcmp(c, "no") != 0;
+        host_log("renderer: pictures drawn by %s thread", want ? "a second" : "the game's");
+    }
+    if (!want || !glr || netting() || times_on || pace_skip) {
+        return 0;
+    }
+    if (!two_live) {        /* a new size stops it (the window's events) */
+        int w, h;
+        view_size(&w, &h);
+        gl_size(h, &fw, &fh);
+        mode = fh == h || h <= 0 ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR;
+    }
+    two_live = gl_two_frame(renderer, fw, fh, mode, print_make, show);
+    return two_live;
+}
+#endif
+
 void host_present(void) {
     static int blank = -1;      /* CVSPRO_BLANK=1: nothing drawn but CVSPRO_SHOT's frames, for a test run that only looks at the game's work */
     SDL_Texture* t = screen;
@@ -1144,6 +1216,19 @@ void host_present(void) {
         return;
     }
 #ifdef CVSPRO_SDL3
+    if (two_frame()) {
+        frame_read = 0;
+        rd_begin_frame();
+        presented++;
+        screenshot();
+        times_frames++;
+        fl_draw = SDL_GetPerformanceCounter() - start;
+        draw_ticks += fl_draw, present_ticks += fl_draw;
+        run.draw += fl_draw;
+        diag_at(DIAG_GAME);
+        return;
+    }
+    two_stop();
     if (gpu) {
         t = gpu_frame();
         frame_read = 0;
@@ -1353,6 +1438,7 @@ int renderer_kind(void) {
 
 /* the renderer closed, with what it holds */
 static void close_renderer(void) {
+    two_stop();
 #ifdef CVSPRO_SDL3
     SDL_Texture** own[] = { &times_tex, &screen, &gpu_screen, &print_tex, &border_tex, &layer,
 #ifdef CVSPRO_NETPLAY
@@ -2004,6 +2090,7 @@ void sdl_stop(const char* text) {
 
 /* a front end's own screen (netplay's), at the game's size */
 void page_show(const uint32_t* pixels) {
+    two_stop();
     SDL_UpdateTexture(screen, NULL, pixels, RD_WIDTH * 4);
     page_now = 1;
     show(screen);
@@ -2298,6 +2385,9 @@ int main(int argc, char** argv) {
             }
         }
         while (SDL_PollEvent(&e)) {
+            if (e.type == SDL_EVENT_KEY_DOWN || (e.type >= SDL_EVENT_WINDOW_FIRST && e.type <= SDL_EVENT_WINDOW_LAST)) {
+                two_stop();
+            }
             if (test_run) {
                 quit |= e.type == SDL_EVENT_QUIT;
                 continue;
@@ -2372,6 +2462,9 @@ int main(int argc, char** argv) {
             pause_ask();
         }
         sdl_audio_turn(menu_active() || paused);
+        if (menu_active() || paused || switch_req || restart_req || quit) {
+            two_stop();
+        }
         if (menu_active()) {
             present_menu();
             frames_idle();
@@ -2514,13 +2607,14 @@ int main(int argc, char** argv) {
                 double ms = 1000.0 / (double)SDL_GetPerformanceFrequency();
                 if (f == NULL) {
                     f = fopen(getenv("CVSPRO_FRAMELOG"), "w");
-                    fprintf(f, "frame game_ms draw_ms gd_ms gd_kb sync req open tex_calls conv conv_ms same hash wall_ms gl_up gl_kb\n");
+                    fprintf(f, "frame game_ms draw_ms gd_ms gd_kb sync req open tex_calls conv conv_ms same hash wall_ms gl_up gl_kb build_us rec wait gldraw show batches\n");
                 }
-                fprintf(f, "%u %.3f %.3f %.3f %u %u %u %u %u %u %.3f %d %08X %.3f %d %u\n", presented,
+                fprintf(f, "%u %.3f %.3f %.3f %u %u %u %u %u %u %.3f %d %08X %.3f %d %u %u %.3f %.3f %.3f %.3f %d\n", presented,
                         (double)(SDL_GetPerformanceCounter() - start - (present_ticks - presenting)) * ms,
                         (double)fl_draw * ms, fl.gd_ns / 1e6, fl.gd_bytes >> 10, fl.gd_sync, fl.gd_req, fl.gd_open,
                         fl.tex_calls, fl.tex_conv, fl.conv_ns / 1e6, fl_hash == last_hash, fl_hash, (double)SDL_GetPerformanceCounter() * ms,
-                        gl_uploads(), gl_upload_kb());
+                        gl_uploads(), gl_upload_kb(), (unsigned)rd_gl1_stats.us_build, gl_two_times.record,
+                        gl_two_times.wait, gl_two_times.draw, gl_two_times.show, rd_gl1_stats.batches);
                 last_hash = fl_hash;
                 memset(&fl, 0, sizeof fl);
             }
@@ -2532,6 +2626,7 @@ int main(int argc, char** argv) {
 #ifdef CVSPRO_OSC
     osc_close();
 #endif
+    two_stop();
     save_window();
 #ifdef CVSPRO_NETPLAY
     net_report();
