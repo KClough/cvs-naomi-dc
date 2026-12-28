@@ -7,16 +7,36 @@ Its source is the `rgds` branch of [KClough/cvs-naomi-dc](https://github.com/KCl
 doesn't support this build: please don't take problems that only it has to the original project.
 **Report problems with this build [here](https://github.com/KClough/cvs-naomi-dc/issues).**
 
-**No disc, ROM or save is included.** You need your own copy:
+**No disc, ROM or save is included.** You need your own copy of the game.
 
-- the arcade set in `roms/ports/cvspro-rgds/roms/cvs/`: `gdl-0004.chd` and `cvsgd.zip`;
-- or your Japanese Dreamcast disc (T-1247M), or one with the English patch, in `roms/ports/cvspro-rgds/disc/`: CHD, GDI or
-  CUE with its tracks.
+## Install
 
-The first start unpacks a CHD once (about 300 MB more on the card); the screen stays black while it does, for
-some minutes with a disc. Saves and `cvspro.cfg` stay beside the program and survive updates.
+1. Download `cvspro-rgds-v...zip` from [Releases](https://github.com/KClough/cvs-naomi-dc/releases).
+2. Unzip it into the top folder of the SD card that holds BananaOS, the one with the `roms` folder in it. If your computer
+   asks about the `roms` folder, choose to merge, not to replace: replacing it would delete the games in it.
+3. Add your game, one of these:
 
-Controls: Select = coin (arcade), Start = start, Back = the port's menu, Select + Start = quit.
+   - the arcade set in `roms/ports/cvspro-rgds/roms/cvs/`: `gdl-0004.chd` and `cvsgd.zip`;
+   - or your Japanese Dreamcast disc (T-1247M), or one with the English patch, in `roms/ports/cvspro-rgds/disc/`: CHD, GDI or
+     CUE with its tracks.
+
+4. Put the card back and start **Ports > Capcom vs. SNK Pro (RG DS Plus)**. If it isn't there, restart the handheld. Without a game in place, it
+   says on the screen what goes where.
+
+The first start unpacks a CHD once (about 300 MB more on the card). The screen stays black while it does, for some minutes with a
+disc, so leave the handheld on and charged.
+
+The game has also been offered to the BananaOS Store. Until it's accepted there, install it by hand as above.
+
+**Update:** close the game and unzip the new version the same way, merging the folders. Your saves, `cvspro.cfg` and game
+files stay, since the zip has none of them.
+
+**Remove:** delete the folder `roms/ports/cvspro-rgds` and `roms/ports/Capcom vs. SNK Pro (RG DS Plus).sh`. Your saves and game files are in that folder, so
+copy what you want to keep first.
+
+## Controls
+
+Select = coin (arcade), Start = start, Back = the port's menu, Select + Start = quit.
 
 ## What changed from gibletto's 1.1.0
 
