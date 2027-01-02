@@ -5,7 +5,7 @@
  * low-priority thread, which draws the page into memory and copies it to the display. That thread sleeps otherwise.
  * The display is a plain DRM buffer on SDL's own device (the DRM master): no GPU work and no waiting for a picture.
  *
- * CVSPRO_LIST_DISPLAY (a connector, "DSI-1") turns it on; CVSPRO_LIST_DATA is its data (movelist.bin);
+ * CVSPRO_LIST_DISPLAY (a connector, "DSI-1") turns it on; its pictures are read from the game once, as it starts;
  * CVSPRO_LIST_SHOT=<path>: each page drawn is saved there as a PPM, for tests.
  */
 #if defined(__linux__) && defined(CVSPRO_SDL3) && defined(CVSPRO_OSC)
@@ -44,7 +44,6 @@ static struct {
     uint8_t* screen;
     size_t size;
     int min_x, max_x, min_y, max_y;
-    void* data;
     uint32_t* px;
     SDL_Thread* thread;
     SDL_Mutex* lock;
@@ -355,18 +354,47 @@ void movelist_frame(void) {
     }
 }
 
+/* a file of the running game's: the Dreamcast's by name, the arcade's where its table (src/file_tbl.c) has it */
+static int from_game(const char* name, uint8_t** data, uint32_t* size) {
+    static const struct { const char* name; uint32_t at, size; } arcade[] = {
+        { "DM00POL.BIN", 0x06623aa0, 0x24400 }, { "DM00TEX.BIN", 0x068e2140, 0x6f320 },
+        { "DM09POL.BIN", 0x06826440, 0x170c0 }, { "DM09TEX.BIN", 0x06b57aa0, 0x130e0 },
+        { "PL_FACETEX.BIN", 0x06e5ef60, 0x5c800 },
+    };
+    unsigned i;
+    *data = NULL, *size = 0;
+    if (naomi_program() == &dc_program) {
+        long n = 0;
+        DC_FILE* f = dc_file_open(dc_gd_path(name), &n);
+        if (f == NULL) {
+            return 0;
+        }
+        *data = n > 0 ? malloc((size_t)n) : NULL;
+        *size = *data != NULL ? (uint32_t)dc_file_read(f, 0, *data, (size_t)n) : 0;
+        dc_file_close(f);
+        return *data != NULL && *size == (uint32_t)n;
+    }
+    for (i = 0; i < sizeof arcade / sizeof arcade[0]; i++) {
+        if (strcmp(arcade[i].name, name) == 0) {
+            *data = malloc(arcade[i].size), *size = arcade[i].size;
+            return *data != NULL && naomi_rom_read(arcade[i].at, *data, arcade[i].size);
+        }
+    }
+    return 0;
+}
+
 void movelist_open(void* sdl_window) {
-    const char *name = getenv("CVSPRO_LIST_DISPLAY"), *path = getenv("CVSPRO_LIST_DATA"), *why;
-    size_t size = 0;
+    const char *name = getenv("CVSPRO_LIST_DISPLAY"), *why;
+    const Uint64 start = SDL_GetTicksNS();
     if (list.on || sdl_window == NULL || name == NULL || *name == '\0') {
         return;
     }
-    list.data = SDL_LoadFile(path != NULL ? path : "movelist.bin", &size);
-    if (list.data == NULL || !movelist_data(list.data, (uint32_t)size)) {
-        host_log("move list: no data");
+    if (!movelist_read(from_game)) {
+        host_log("move list: its pictures are not in the game's files");
         movelist_close();
         return;
     }
+    host_log("move list: its pictures read in %u ms", (unsigned)((SDL_GetTicksNS() - start) / 1000000));
     list.fd = (int)SDL_GetNumberProperty(SDL_GetWindowProperties(sdl_window), SDL_PROP_WINDOW_KMSDRM_DRM_FD_NUMBER, -1);
     if (list.fd < 0 || !find_output(name)) {
         host_log("move list: display %s not found", name);
@@ -414,7 +442,7 @@ void movelist_close(void) {
     }
     if (list.lock != NULL) SDL_DestroyMutex(list.lock);
     free(list.px);
-    SDL_free(list.data);
+    movelist_drop();
     memset(&list, 0, sizeof list);
     list.fd = list.wake = list.touch = -1;
 }

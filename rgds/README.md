@@ -44,19 +44,20 @@ Select = coin (arcade), Start = start, Back = the port's menu. To quit: Back, R1
 In this source, not in release 0.1.2 yet. During a match the bottom screen shows the moves of the fighter in play, in the chosen
 groove and with the handheld's buttons. Tap PREV or NEXT for another page, the opponent's picture for their list.
 
-Its words and pictures come from your own disc, so the build doesn't hold them. You need the Dreamcast disc with the English
-patch. After the first start has unpacked it, make the file once on a computer with Python 3, from this source's folder:
+The letters, portraits, screens and signs are read from your own game as it starts: nothing to prepare, and the build doesn't
+hold them. It works with each version, a little differently:
 
-```
-python3 rgds/movelist/make_data.py <card>/roms/ports/cvspro-rgds/disc <card>/roms/ports/cvspro-rgds/movelist.bin
-```
+- the Dreamcast disc with the English patch: the signs are the patch's, fists and feet for the buttons;
+- the Japanese Dreamcast disc: the buttons are coloured discs;
+- the arcade set, which has no command list of its own: the signs are drawn by this port, and the portraits are the arcade's.
 
-Without that file the bottom screen stays as it is. `movelist.bin` holds game data: keep it to yourself.
+The moves are in English in all three, with the names of Justin Gibbins's translation.
 
 ## What changed from gibletto's 1.1.0
 
 - The handheld's Back button opens and closes the port's menu, in place of Select + R1 and L3 + R3 (`ports/port/sdl/input_sdl.c`).
-- The move list on the second screen (`ports/port/sdl/movelist.c`, `movelist_draw.c`; `rgds/movelist/` makes its data).
+- The move list on the second screen (`ports/port/sdl/movelist.c`, `movelist_draw.c`,
+  `movelist_game.c`, `movelist_moves.h`).
 - Pictures are drawn by a second thread (`ports/port/render/rd_gl1_rec.h`, `ports/port/sdl/gl_sdl.c`), up to one picture later
   on the screen; one core alone was too slow on some screens. `threads = no` in the .cfg turns it off.
 - That thread tells the driver which vertices each draw uses (`glDrawRangeElements`), and the launcher turns off the driver's

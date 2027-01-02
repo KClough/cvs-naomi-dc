@@ -311,7 +311,7 @@ endif()
                          -fprofile-use=${PORT}/mister/pgo -fprofile-correction -Wno-missing-profile -Wno-coverage-mismatch)
         endif()
     else()
-    set(FRONT_SOURCES ${PORT}/sdl/main_sdl.c ${PORT}/sdl/movelist.c ${PORT}/sdl/movelist_draw.c ${PORT}/sdl/hunt.c ${PORT}/sdl/start.c ${PORT}/sdl/input_sdl.c ${PORT}/sdl/menu_sdl.c
+    set(FRONT_SOURCES ${PORT}/sdl/main_sdl.c ${PORT}/sdl/movelist.c ${PORT}/sdl/movelist_draw.c ${PORT}/sdl/movelist_game.c ${PORT}/sdl/hunt.c ${PORT}/sdl/start.c ${PORT}/sdl/input_sdl.c ${PORT}/sdl/menu_sdl.c
         ${PORT}/sdl/sdl_audio.c ${PORT}/sdl/sdl_save.c ${PORT}/sdl/menu_font.c ${PORT}/sdl/menu_look.c
         ${PORT}/sdl/menu_words.c ${PORT}/sdl/front_art.c ${PORT}/sdl/front_ground.c ${PORT}/sdl/diag.c
         ${PORT}/sdl/update_check.c ${PORT}/sdl/update_install.c ${PORT}/sdl/color_file.c ${PORT}/sdl/custom_color.c

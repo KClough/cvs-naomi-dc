@@ -7,6 +7,8 @@
 
 #include <stdint.h>
 
+#include "movelist_game.h"
+
 /* what the list shows: it is drawn again only when this changes */
 typedef struct {
     int8_t pl_type[2], groove[2], ex[2], person[2];
@@ -15,7 +17,8 @@ typedef struct {
     char label[2][4][4];        /* each player's LP, HP, LK and HK, as the handheld's buttons are marked */
 } MOVELIST_STATE;
 
-int movelist_data(const void* data, uint32_t size);     /* movelist.bin; 0 when it is not one */
+int movelist_read(MOVELIST_READ read);  /* its pictures, from the game; 0 when they are not all there */
+void movelist_drop(void);               /* and let go */
 /* side: 0 or 1, the player whose list it is; the page is kept within the list. 1024x768, XRGB8888 */
 void movelist_draw(uint32_t* px, const MOVELIST_STATE* s, int side, int* page);
 
