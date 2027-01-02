@@ -41,7 +41,7 @@ Select = coin (arcade), Start = start, Back = the port's menu. To quit: Back, R1
 
 ## Move list on the bottom screen
 
-In this source, not in release 0.1.2 yet. During a match the bottom screen shows the moves of the fighter in play, in the chosen
+Since release 0.2.0. During a match the bottom screen shows the moves of the fighter in play, in the chosen
 groove and with the handheld's buttons. Tap PREV or NEXT for another page, the opponent's picture for their list.
 
 The letters, portraits, screens and signs are read from your own game as it starts: nothing to prepare, and the build doesn't

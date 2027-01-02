@@ -44,6 +44,7 @@ static struct {
     uint8_t* screen;
     size_t size;
     int min_x, max_x, min_y, max_y;
+    int at_x, at_y;                         /* where the last touch was */
     uint32_t* px;
     SDL_Thread* thread;
     SDL_Mutex* lock;
@@ -145,6 +146,12 @@ static const char* open_screen(void) {
     return drm(DRM_IOCTL_MODE_SETCRTC, &crtc) ? "mode not set" : NULL;
 }
 
+/* where the last touch was, before this program read any: the next one tells only what differs from it */
+static int last_touch(int fd, int code) {
+    struct { uint32_t code; int32_t at; } slot = { (uint32_t)code, 0 };
+    return ioctl(fd, EVIOCGMTSLOTS(sizeof slot), &slot) < 0 ? 0 : slot.at;
+}
+
 /* the first touch screen */
 static void open_touch(void) {
     DIR* dir = opendir("/dev/input");
@@ -165,6 +172,7 @@ static void open_touch(void) {
             x.maximum > x.minimum && y.maximum > y.minimum) {
             list.touch = fd;
             list.min_x = x.minimum, list.max_x = x.maximum, list.min_y = y.minimum, list.max_y = y.maximum;
+            list.at_x = last_touch(fd, ABS_MT_POSITION_X), list.at_y = last_touch(fd, ABS_MT_POSITION_Y);
         } else {
             close(fd);
         }
@@ -176,21 +184,20 @@ static void open_touch(void) {
 
 /* 1 when a finger has just come down, at x, y of the screen */
 static int tapped(int* x, int* y) {
-    static int at_x, at_y;
     struct input_event ev;
     int began = 0, tap = 0;
     ssize_t n;
     while ((n = read(list.touch, &ev, sizeof ev)) == (ssize_t)sizeof ev) {
         if (ev.type == EV_ABS && ev.code == ABS_MT_POSITION_X) {
-            at_x = ev.value;
+            list.at_x = ev.value;
         } else if (ev.type == EV_ABS && ev.code == ABS_MT_POSITION_Y) {
-            at_y = ev.value;
+            list.at_y = ev.value;
         } else if (ev.type == EV_KEY && ev.code == BTN_TOUCH) {
             began = ev.value != 0;
         } else if (ev.type == EV_SYN && ev.code == SYN_REPORT && began) {
             began = 0, tap = 1;
-            *x = (at_x - list.min_x) * SW / (list.max_x - list.min_x + 1);
-            *y = (at_y - list.min_y) * SH / (list.max_y - list.min_y + 1);
+            *x = (list.at_x - list.min_x) * SW / (list.max_x - list.min_x + 1);
+            *y = (list.at_y - list.min_y) * SH / (list.max_y - list.min_y + 1);
         }
     }
     if (n < 0 && errno != EAGAIN && errno != EINTR) {   /* gone: not asked again and again */
