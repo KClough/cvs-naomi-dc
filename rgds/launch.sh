@@ -1,12 +1,14 @@
 #!/bin/sh
 # Capcom vs. SNK Pro for BananaOS on the RG DS Plus, on the top screen. Plays from your own disc or ROM set; says on the screen
-# where they go when there are none. Select = coin (arcade), Start, Back = the port's menu, Select+Start = quit
+# where they go when there are none. Select = coin (arcade), Start, Back = the port's menu (EXIT THE GAME there).
+# With a movelist.bin (rgds/movelist/make_data.py makes it from your disc): the move list on the bottom screen during a match
 DIR=/roms/ports/cvspro-rgds
 cd "$DIR" || exit 1
 [ -f log.txt ] && mv -f log.txt log.old.txt
 [ -f cvspro.cfg ] || cp defaults/cvspro.cfg cvspro.cfg
 export HOME="$DIR" SDL_VIDEO_DRIVER=kmsdrm SDL_AUDIO_DRIVER=alsa SDL_AUDIO_ALSA_DEFAULT_DEVICE=plughw:1
 export SDL_VIDEO_DISPLAY_PRIORITY="${BANANA_TOP:-DSI-2}"
+[ -f movelist.bin ] && export CVSPRO_LIST_DISPLAY="${BANANA_BOTTOM:-DSI-1}" CVSPRO_LIST_DATA="$DIR/movelist.bin"
 # the speaker accepts 44100 Hz but plays it at 48000: sound 9% fast, and gaps
 export SDL_ALSA_RATE=48000
 # this build's own 32-bit libraries: BananaOS has none

@@ -8,6 +8,7 @@
 
 #include "naomi_host.h"
 #include "work.h"
+#include "system.h"
 
 void host_fight(HOST_FIGHT* f) {
     int i, k;
@@ -29,6 +30,7 @@ void host_fight(HOST_FIGHT* f) {
         p->ko_flag = w->pl_dead_vc;
         p->power_max = w->power_up_flag != 0;
         p->combo_most = w->combo_max_cnt;
+        p->ex_flag = w->ex_flag;
         p->pl_color = w->pl_color;
         p->colors = w->pl_data.col_data;
         p->team_no = w->team_no;
@@ -56,4 +58,14 @@ void host_fight(HOST_FIGHT* f) {
     /* stage_clr_flag only says it's over; both sides' bits for a game nobody won */
     f->game_won = SystemWork.stage_clr_flag == 0 ? 0 : SystemWork.win_player == 0 ? 1 : SystemWork.win_player == 1 ? 2 : 3;
     f->finish = SystemWork.akebono_type;
+    /* a match: the game's fight scene (game.c, s_play.c: scene 2, its step 2), from the first round's start after the
+       loading until the sides are decided; not while a challenger's cut-in runs */
+    f->playing = SystemWork.game_status == PLAY_GAME && SystemWork.r_no_1 == 1 && SystemWork.r_no_2 == 2
+              && SystemWork.r_no_3 == 2 && SystemWork.r_no_4 >= 2 && SystemWork.stage_clr_flag == 0
+              && SystemWork.sanka_flag == 0;
+#ifdef TARGET_DC
+    if (SystemWork.cs_mode_flag == HOME_REPLAY && SystemWork.replay_fight != 1) {
+        f->playing = 0;     /* a replay watched, not played */
+    }
+#endif
 }

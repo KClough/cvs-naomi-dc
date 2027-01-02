@@ -36,12 +36,27 @@ copy what you want to keep first.
 
 ## Controls
 
-Select = coin (arcade), Start = start, Back = the port's menu, Select + Start = quit.
+Select = coin (arcade), Start = start, Back = the port's menu. To quit: Back, R1 for SETTINGS, EXIT THE GAME. (Up to release
+0.1.2, Select + Start quits too.)
+
+## Move list on the bottom screen
+
+In this source, not in release 0.1.2 yet. During a match the bottom screen shows the moves of the fighter in play, in the chosen
+groove and with the handheld's buttons. Tap PREV or NEXT for another page, the opponent's picture for their list.
+
+Its words and pictures come from your own disc, so the build doesn't hold them. You need the Dreamcast disc with the English
+patch. After the first start has unpacked it, make the file once on a computer with Python 3, from this source's folder:
+
+```
+python3 rgds/movelist/make_data.py <card>/roms/ports/cvspro-rgds/disc <card>/roms/ports/cvspro-rgds/movelist.bin
+```
+
+Without that file the bottom screen stays as it is. `movelist.bin` holds game data: keep it to yourself.
 
 ## What changed from gibletto's 1.1.0
 
 - The handheld's Back button opens and closes the port's menu, in place of Select + R1 and L3 + R3 (`ports/port/sdl/input_sdl.c`).
-- Select + Start quits, since the handheld has no keyboard (same file).
+- The move list on the second screen (`ports/port/sdl/movelist.c`, `movelist_draw.c`; `rgds/movelist/` makes its data).
 - Pictures are drawn by a second thread (`ports/port/render/rd_gl1_rec.h`, `ports/port/sdl/gl_sdl.c`), up to one picture later
   on the screen; one core alone was too slow on some screens. `threads = no` in the .cfg turns it off.
 - That thread tells the driver which vertices each draw uses (`glDrawRangeElements`), and the launcher turns off the driver's

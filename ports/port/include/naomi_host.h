@@ -63,6 +63,7 @@ typedef struct {
     int8_t pl_color;                        /* the colour picked: 0 to 7, 8 and 9 the edited ones */
     int8_t member_type[4], member_color[4]; /* the team in the order picked, and their colours, -1 none yet */
     const uint16_t* colors;                 /* its file's colours, 8 sets of 5 rows of 16; NULL before one is loaded */
+    int8_t ex_flag;                         /* the fighter's EX form (the move list's) */
 } HOST_FIGHTER;
 
 typedef struct {
@@ -72,6 +73,7 @@ typedef struct {
     int8_t versus;                          /* two people's fight */
     int8_t decided, game_won;               /* the round's winner is known; the sides that won the game with it, a bit each */
     int8_t finish;                          /* the finishing blow's effect: 0 none, from 2 a super's */
+    int8_t playing;                         /* 1 in a match, all its rounds; 0 in the menus, selects, loading, results and the attract */
 } HOST_FIGHT;
 
 /* port/game/program.c: the arcade's game (arc) and test program (test), the Dreamcast's program (dc) */

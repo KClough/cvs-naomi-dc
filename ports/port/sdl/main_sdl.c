@@ -28,6 +28,7 @@
 #include "rd_gl1.h"
 #endif
 #include "input_sdl.h"
+#include "movelist.h"
 #include "menu_sdl.h"
 #include "front_art.h"
 #include "menu_font.h"
@@ -1210,6 +1211,10 @@ void host_present(void) {
     Uint64 start = SDL_GetPerformanceCounter();
     diag_at(DIAG_PRESENT);
     frames_mark(start);
+    if (presented == 0) {
+        movelist_open(window);
+    }
+    movelist_frame();
     if (blank < 0) {
         blank = test_run && getenv("CVSPRO_BLANK") != NULL && atoi(getenv("CVSPRO_BLANK")) != 0;
     }
@@ -2653,6 +2658,7 @@ int main(int argc, char** argv) {
     if (gpu || glr) {
         close_renderer();
     }
+    movelist_close();
     SDL_Quit();
     update_relaunch(argv);
     return 0;
